@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,65 +6,191 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Movie Review Platform</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            margin: 24px 0;
+        }
+        .stat-card {
+            background: white;
+            border: 1px solid #d6dce4;
+            border-radius: 8px;
+            padding: 22px;
+        }
+        .stat-card h3 {
+            font-size: 15px;
+            font-weight: 500;
+            color: #64748b;
+            margin: 0 0 12px;
+        }
+        .stat-number {
+            font-size: 30px;
+            font-weight: bold;
+            color: #223046;
+            margin: 0;
+        }
+        .dashboard-tables {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+        .dashboard-section {
+            min-width: 0;
+            overflow-x: auto;
+        }
+        .genre-chart {
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+        .chart-row {
+            display: grid;
+            grid-template-columns: 130px 1fr 65px;
+            align-items: center;
+            gap: 12px;
+            margin: 18px 0;
+        }
+        .bar-track {
+            height: 22px;
+            background: #e8edf4;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .bar-fill {
+            width: 0;
+            height: 100%;
+            background: #29496e;
+            border-radius: 4px;
+        }
+        .chart-value {
+            text-align: right;
+            font-weight: bold;
+            color: #223046;
+        }
+        @media (max-width: 600px) {
+            .chart-row {
+                grid-template-columns: 90px 1fr 50px;
+                gap: 8px;
+                font-size: 13px;
+            }
+            .dashboard-tables {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 </head>
 <body>
+
 <header>
     <div class="top">
         <h1>Movie Review Platform</h1>
         <form method="get" action="{{ url_for('home') }}" class="user-form">
             <input type="hidden" name="tab" value="{{ tab }}">
+            <input type="hidden" name="search" value="{{ search }}">
+            <input type="hidden" name="genre" value="{{ genre }}">
+            <input type="hidden" name="sort" value="{{ sort }}">
             <label for="user_id">Demo user</label>
             <select id="user_id" name="user_id" onchange="this.form.submit()">
-                {% for user in users %}<option value="{{ user.user_id }}" {% if user.user_id == user_id %}selected{% endif %}>{{ user.username }}</option>{% endfor %}
+                {% for user in users %}
+                <option value="{{ user.user_id }}" {% if user.user_id == user_id %}selected{% endif %}>
+                    {{ user.username }}
+                </option>
+                {% endfor %}
             </select>
             <noscript><button>Switch</button></noscript>
         </form>
     </div>
+
     <nav>
-        {% for key, label in [('movies','Movies'), ('watchlists','My Watchlists'), ('ratings','Ratings')] %}
-        <a class="{% if tab == key %}active{% endif %}" href="{{ url_for('home', user_id=user_id, tab=key) }}">{{ label }}</a>
+        {% for key, label in [('movies', 'Movies'), ('watchlists', 'My Watchlists'), ('ratings', 'Ratings'), ('statistics', 'Statistics')] %}
+        <a class="{% if tab == key %}active{% endif %}" href="{{ url_for('home', user_id=user_id, tab=key) }}">
+            {{ label }}
+        </a>
         {% endfor %}
     </nav>
 </header>
+
 <main>
-    {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+    {% if notice %}
+    <p class="notice" role="status">{{ notice }}</p>
+    {% endif %}
+
+    <!-- Movies -->
     {% if tab == 'movies' %}
     <h2>Browse Movies</h2>
     <p>Find a movie, leave a rating, or save it to a watchlist.</p>
-    <form class="filters" method="get">
+
+    <form class="filters" method="get" action="{{ url_for('home') }}">
         <input type="hidden" name="user_id" value="{{ user_id }}">
         <input type="hidden" name="tab" value="movies">
         <input name="search" aria-label="Search movies" placeholder="Search by title" value="{{ search }}">
-        <select name="genre" aria-label="Genre"><option value="0">All genres</option>
-            {% for g in genres %}<option value="{{ g.genre_id }}" {% if genre == g.genre_id %}selected{% endif %}>{{ g.genre_name }}</option>{% endfor %}
+
+        <select name="genre" aria-label="Genre">
+            <option value="0">All genres</option>
+            {% for g in genres %}
+            <option value="{{ g.genre_id }}" {% if genre == g.genre_id %}selected{% endif %}>
+                {{ g.genre_name }}
+            </option>
+            {% endfor %}
         </select>
-        <button>Search</button>
+
+        <select name="sort" aria-label="Sort movies" onchange="this.form.submit()">
+            {% for key, label in [('title', 'Title (A-Z)'), ('highest', 'Highest Rated'), ('lowest', 'Lowest Rated'), ('newest', 'Newest Movies'), ('oldest', 'Oldest Movies')] %}
+            <option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+
+        <button type="submit">Search</button>
         <a href="{{ url_for('home', user_id=user_id) }}">Clear</a>
     </form>
+
     <p class="muted">{{ movies|length }} movies found</p>
     <div class="movies">
         {% for m in movies %}
         <article class="panel">
             <h3>{{ m.title }}</h3>
             <p class="muted">{{ m.release_year }} · {{ m.genre_name or 'Unknown genre' }} · {{ m.runtime }} min</p>
-            <p class="score">{% if m.avg_rating is not none %}{{ m.avg_rating }}/5 average rating{% else %}Not rated yet{% endif %}</p>
+            <p class="score">
+                {% if m.avg_rating is not none %}
+                {{ m.avg_rating }}/5 average rating
+                {% else %}Not rated yet{% endif %}
+            </p>
+
             <form method="post" action="{{ url_for('save_rating') }}" class="inline">
                 <input type="hidden" name="user_id" value="{{ user_id }}">
                 <input type="hidden" name="movie_id" value="{{ m.movie_id }}">
-                <select name="rating_value" aria-label="Rating for {{ m.title }}">{% for i in range(1,6) %}<option value="{{ i }}">{{ i }}/5</option>{% endfor %}</select>
+                <select name="rating_value" aria-label="Rating for {{ m.title }}">
+                    {% for i in range(1, 6) %}
+                    <option value="{{ i }}">{{ i }}/5</option>
+                    {% endfor %}
+                </select>
                 <button>Save rating</button>
             </form>
+
             {% if watchlists %}
             <form method="post" action="{{ url_for('add_movie') }}" class="inline">
                 <input type="hidden" name="user_id" value="{{ user_id }}">
                 <input type="hidden" name="movie_id" value="{{ m.movie_id }}">
-                <select name="watchlist_id" aria-label="Watchlist for {{ m.title }}">{% for w in watchlists %}<option value="{{ w.watchlist_id }}">{{ w.name }}</option>{% endfor %}</select>
+                <select name="watchlist_id" aria-label="Watchlist for {{ m.title }}">
+                    {% for w in watchlists %}
+                    <option value="{{ w.watchlist_id }}">{{ w.name }}</option>
+                    {% endfor %}
+                </select>
                 <button class="secondary">Add</button>
             </form>
-            {% else %}<a href="{{ url_for('home', tab='watchlists', user_id=user_id) }}">Create a watchlist first</a>{% endif %}
+            {% else %}
+            <a href="{{ url_for('home', tab='watchlists', user_id=user_id) }}">Create a watchlist first</a>
+            {% endif %}
         </article>
-        {% else %}<p>No movies match your search.</p>{% endfor %}
+        {% else %}
+        <p>No movies match your search.</p>
+        {% endfor %}
     </div>
+
+    <!-- Watchlists -->
     {% elif tab == 'watchlists' %}
     <h2>My Watchlists</h2>
     <form class="filters" method="post" action="{{ url_for('create_watchlist') }}">
@@ -71,39 +198,216 @@
         <input name="name" aria-label="Watchlist name" placeholder="New watchlist name" maxlength="50" required>
         <button>Create watchlist</button>
     </form>
+
     {% for w in watchlists %}
     <section class="panel list-panel">
         <h3>{{ w.name }}</h3>
-        <table><thead><tr><th>Movie</th><th>Year</th><th>Genre</th><th>Action</th></tr></thead><tbody>
-        {% for item in items if item.watchlist_id == w.watchlist_id %}
-        <tr><td>{{ item.title }}</td><td>{{ item.release_year }}</td><td>{{ item.genre_name }}</td><td>
-            <form method="post" action="{{ url_for('remove_movie') }}">
-                <input type="hidden" name="user_id" value="{{ user_id }}"><input type="hidden" name="item_id" value="{{ item.watchlist_item_id }}">
-                <button class="danger">Remove</button>
-            </form>
-        </td></tr>
-        {% else %}<tr><td colspan="4">No movies in this watchlist yet.</td></tr>{% endfor %}
-        </tbody></table>
+        <table>
+            <thead>
+                <tr><th>Movie</th><th>Year</th><th>Genre</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+                {% for item in items if item.watchlist_id == w.watchlist_id %}
+                <tr>
+                    <td>{{ item.title }}</td>
+                    <td>{{ item.release_year }}</td>
+                    <td>{{ item.genre_name }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('remove_movie') }}">
+                            <input type="hidden" name="user_id" value="{{ user_id }}">
+                            <input type="hidden" name="item_id" value="{{ item.watchlist_item_id }}">
+                            <button class="danger">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No movies in this watchlist yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </section>
-    {% else %}<p>You do not have any watchlists yet.</p>{% endfor %}
+    {% else %}
+    <p>You do not have any watchlists yet.</p>
+    {% endfor %}
+
+    <!-- Ratings -->
     {% elif tab == 'ratings' %}
     <h2>My Ratings</h2>
     <section class="panel list-panel">
-        <table><thead><tr><th>Movie</th><th>Rating</th><th>Update</th></tr></thead><tbody>
-        {% for r in ratings %}<tr><td>{{ r.title }}</td><td>{{ r.rating_value }}/5</td><td>
-            <form class="inline" method="post" action="{{ url_for('save_rating') }}">
-                <input type="hidden" name="user_id" value="{{ user_id }}"><input type="hidden" name="movie_id" value="{{ r.movie_id }}">
-                <select name="rating_value" aria-label="New rating for {{ r.title }}">{% for i in range(1,6) %}<option value="{{ i }}" {% if i == r.rating_value %}selected{% endif %}>{{ i }}/5</option>{% endfor %}</select><button>Update</button>
-            </form></td></tr>
-        {% else %}<tr><td colspan="3">No ratings yet.</td></tr>{% endfor %}
-        </tbody></table>
+        <table>
+            <thead>
+                <tr><th>Movie</th><th>Rating</th><th>Update</th></tr>
+            </thead>
+            <tbody>
+                {% for r in ratings %}
+                <tr>
+                    <td>{{ r.title }}</td>
+                    <td>{{ r.rating_value }}/5</td>
+                    <td>
+                        <form class="inline" method="post" action="{{ url_for('save_rating') }}">
+                            <input type="hidden" name="user_id" value="{{ user_id }}">
+                            <input type="hidden" name="movie_id" value="{{ r.movie_id }}">
+                            <select name="rating_value" aria-label="New rating for {{ r.title }}">
+                                {% for i in range(1, 6) %}
+                                <option value="{{ i }}" {% if i == r.rating_value %}selected{% endif %}>{{ i }}/5</option>
+                                {% endfor %}
+                            </select>
+                            <button>Update</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No ratings yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </section>
+
     <h2>Average Ratings by Genre</h2>
-    <section class="panel list-panel"><table><thead><tr><th>Genre</th><th>Number of ratings</th><th>Average</th></tr></thead><tbody>
-        {% for s in stats %}<tr><td>{{ s.genre_name }}</td><td>{{ s.num_ratings }}</td><td>{{ s.avg_rating }}/5</td></tr>{% else %}<tr><td colspan="3">No ratings yet.</td></tr>{% endfor %}
-    </tbody></table></section>
+    <section class="panel list-panel">
+        <table>
+            <thead>
+                <tr><th>Genre</th><th>Number of ratings</th><th>Average</th></tr>
+            </thead>
+            <tbody>
+                {% for s in stats %}
+                <tr>
+                    <td>{{ s.genre_name }}</td>
+                    <td>{{ s.num_ratings }}</td>
+                    <td>{{ s.avg_rating }}/5</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="3">No ratings yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- Statistics Dashboard -->
+    {% elif tab == 'statistics' %}
+    <h2>Movie Statistics</h2>
+    <p>View overall movie ratings, watchlist activity, and genre statistics from the database.</p>
+    <p class="muted">Statistics include data from all users.</p>
+
+    <div class="stats-grid">
+        {% for label, value in [
+            ('Total Movies', dashboard.total_movies),
+            ('Total Users', dashboard.total_users),
+            ('Total Ratings', dashboard.total_ratings),
+            ('Total Watchlists', dashboard.total_watchlists),
+            ('Total Genres', dashboard.total_genres)
+        ] %}
+        <div class="stat-card">
+            <h3>{{ label }}</h3>
+            <p class="stat-number">{{ value }}</p>
+        </div>
+        {% endfor %}
+
+        <div class="stat-card">
+            <h3>Overall Average Rating</h3>
+            <p class="stat-number">
+                {{ dashboard.overall_rating ~ '/5' if dashboard.overall_rating is not none else 'N/A' }}
+            </p>
+        </div>
+    </div>
+
+    <!-- Genre rating chart -->
+    <h2>Average Rating by Genre</h2>
+    <section class="panel genre-chart">
+        {% for g in genre_stats %}
+        <div class="chart-row">
+            <span>{{ g.genre_name }}</span>
+            <div class="bar-track">
+                <div class="bar-fill" data-width="{{ ((g.avg_rating or 0) / 5 * 100)|round(1) }}"></div>
+            </div>
+            <span class="chart-value">
+                {{ g.avg_rating ~ '/5' if g.avg_rating is not none else 'N/A' }}
+            </span>
+        </div>
+        {% else %}
+        <p>No genre data available.</p>
+        {% endfor %}
+    </section>
+
+    <div class="dashboard-tables">
+        <div class="dashboard-section">
+            <h2>Top 5 Rated Movies</h2>
+            <section class="panel list-panel">
+                <table>
+                    <thead>
+                        <tr><th>Movie</th><th>Ratings</th><th>Average</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for m in top_movies %}
+                        <tr>
+                            <td>{{ m.title }}</td>
+                            <td>{{ m.rating_count }}</td>
+                            <td>{{ m.avg_rating }}/5</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3">No movie ratings available.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+
+        <div class="dashboard-section">
+            <h2>Most Watchlisted Movies</h2>
+            <section class="panel list-panel">
+                <table>
+                    <thead>
+                        <tr><th>Movie</th><th>Year</th><th>Watchlists</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for m in popular_movies %}
+                        <tr>
+                            <td>{{ m.title }}</td>
+                            <td>{{ m.release_year }}</td>
+                            <td>{{ m.watchlist_count }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3">No watchlist activity yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        </div>
+    </div>
+
+    <h2>Genre Statistics</h2>
+    <section class="panel list-panel dashboard-section">
+        <table>
+            <thead>
+                <tr><th>Genre</th><th>Total Movies</th><th>Total Ratings</th><th>Average Rating</th></tr>
+            </thead>
+            <tbody>
+                {% for g in genre_stats %}
+                <tr>
+                    <td>{{ g.genre_name }}</td>
+                    <td>{{ g.movie_count }}</td>
+                    <td>{{ g.rating_count }}</td>
+                    <td>{{ g.avg_rating ~ '/5' if g.avg_rating is not none else 'Not rated yet' }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">No genre statistics available.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
     {% endif %}
 </main>
+
 <footer>Group 29</footer>
+
+<script>
+    document.querySelectorAll('.bar-fill').forEach(function(bar) {
+        const width = Number(bar.dataset.width);
+        if (Number.isFinite(width)) {
+            bar.style.width = Math.max(0, Math.min(100, width)) + '%';
+        }
+    });
+</script>
+
 </body>
 </html>
